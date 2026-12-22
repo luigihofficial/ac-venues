@@ -2134,8 +2134,8 @@ document.addEventListener('click', async (e)=>{
       const r=await fetch('/api/admin-users',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({action:'create',name,email,role})});
       const j=await r.json().catch(()=>({}));
       if(!r.ok) throw new Error(j.error||('Error '+r.status));
-      try{ await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}); }catch(_){}
-      msg.style.color='#2e7d5b'; msg.textContent='✓ Acceso creado. Se envió un correo a '+email+' para crear su contraseña.';
+      if(!j.emailed){ try{ await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}); }catch(_){} }
+      msg.style.color='#2e7d5b'; msg.textContent='✓ Acceso creado. Se le envió a '+email+' el enlace para crear su contraseña e instalar la app.';
       $('admNewName').value=''; $('admNewEmail').value='';
       try{ logChange('seguridad', email, 'creó acceso de usuario ('+role+')'); }catch(_){}
       setTimeout(loadAll,600);
@@ -2145,7 +2145,12 @@ document.addEventListener('click', async (e)=>{
   }
   const reset=t.closest&&t.closest('[data-ureset]');
   if(reset){ const em=reset.getAttribute('data-ureset'); const o=reset.textContent; reset.disabled=true; reset.textContent='Enviando…';
-    try{ await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname}); reset.textContent='✓ Enviado'; }catch(err){ reset.textContent='Error'; }
+    try{
+      const tok=await lpToken();
+      const r=await fetch('/api/admin-users',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({action:'resend',email:em})});
+      if(!r.ok){ await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname}); }
+      reset.textContent='✓ Enviado';
+    }catch(err){ try{ await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname}); reset.textContent='✓ Enviado'; }catch(_){ reset.textContent='Error'; } }
     setTimeout(()=>{ reset.disabled=false; reset.textContent=o; },2500); return; }
   const tog=t.closest&&t.closest('[data-utoggle]');
   if(tog){ const em=tog.getAttribute('data-utoggle'); const toActive=tog.getAttribute('data-uactive')==='0';
