@@ -580,6 +580,7 @@ select.cell.shsel{background:#fffdf8;font-size:13px;padding:6px 8px}
   <a href="#contactos">Contactos</a>
   <a href="#speakers">Speakers</a>
   <a href="#agenda">Agenda</a>
+  <a href="#admin" id="navAdmin">Admin</a>
   <div class="navgroup">
     <button type="button" class="navbtn" data-navbtn>Referencia <span class="car">▾</span></button>
     <div class="navmenu">
@@ -1030,6 +1031,56 @@ select.cell.shsel{background:#fffdf8;font-size:13px;padding:6px 8px}
   <section id="registro">
     <div class="sec-head"><div class="num">🧾</div><div><h2>Registro de cambios</h2><p>Quién hizo qué y cuándo. Cada acción del equipo queda registrada (no editable).</p></div></div>
     <div class="card" id="auditLog" style="padding:6px 4px"></div>
+  </section>
+
+  <section id="admin">
+    <style>
+      #admin .admform{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+      #admin .admform input, #admin .admform select{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:14px;font-family:inherit}
+      #admin .admform input{flex:1;min-width:160px}
+      #admin .admrow{display:grid;grid-template-columns:1.2fr 1.8fr 1fr .8fr auto;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
+      #admin .admrow.admhead{font-weight:700;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+      #admin .admrow select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-family:inherit}
+      #admin .crcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff}
+      #admin .crcard .crtop{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+      #admin .crcard select{border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-family:inherit;font-size:12.5px}
+      #admin .pill-s{font-size:11px;padding:2px 9px;border-radius:999px;background:#eef1f5;color:#415066;white-space:nowrap}
+      #admin .pill-s.nuevo{background:#fdeccd;color:#8a5a12}
+      #admin .pill-s.en_progreso{background:#cfe3ff;color:#1f4e8a}
+      #admin .pill-s.hecho{background:#cdeccf;color:#1f7a32}
+      #admin .pill-s.descartado{background:#e7e7e7;color:#777}
+      @media(max-width:640px){#admin .admrow{grid-template-columns:1fr 1fr;row-gap:4px}}
+    </style>
+    <div class="sec-head"><div class="num">👥</div><div><h2>Administración</h2><p>Gestiona los accesos del equipo y envía solicitudes de ajustes a la app.</p></div></div>
+
+    <div class="card" id="admUsersCard" style="display:none;margin-bottom:14px">
+      <h3 style="margin:2px 0 12px">Usuarios y accesos</h3>
+      <div class="admrow admhead"><span>Nombre</span><span>Correo</span><span>Rol</span><span>Estado</span><span></span></div>
+      <div id="admUsersList"></div>
+      <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px">
+        <h4 style="margin:0 0 8px">Agregar usuario</h4>
+        <div class="admform">
+          <input id="admNewName" placeholder="Nombre">
+          <input id="admNewEmail" type="email" placeholder="correo@dominio.com" autocomplete="off">
+          <select id="admNewRole"><option value="collab">Colaborador</option><option value="admin">Administrador</option></select>
+          <button class="btn sm gold" id="admAddBtn">Crear acceso</button>
+        </div>
+        <div class="lay-note" id="admAddMsg" style="margin-top:6px;min-height:16px"></div>
+        <div class="lay-note" style="margin-top:2px">Colaborador = acceso total a los datos. Administrador = además puede gestionar usuarios. Al crear, la persona recibe un correo para elegir su contraseña.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin:2px 0 12px">Solicitudes de ajustes a la app</h3>
+      <div class="admform">
+        <input id="crTitle" placeholder="Título corto (p. ej. &ldquo;Agregar columna de depósito&rdquo;)">
+        <select id="crPriority"><option value="normal">Normal</option><option value="alta">Alta</option><option value="baja">Baja</option></select>
+        <button class="btn sm gold" id="crAddBtn">Enviar solicitud</button>
+      </div>
+      <textarea id="crDetail" placeholder="Detalle: qué quieres que cambie o se agregue, y por qué" style="width:100%;box-sizing:border-box;min-height:64px;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:inherit"></textarea>
+      <div class="lay-note" id="crAddMsg" style="margin-top:4px;min-height:16px"></div>
+      <div id="crList" style="margin-top:12px"></div>
+    </div>
   </section>
 </main>
 
@@ -1486,6 +1537,7 @@ function routeView(){
   if(hash==='rfpcompare' && typeof renderRfpCompare==='function') renderRfpCompare();
   if(hash==='layout' && window.LayoutUI) LayoutUI.render(document.getElementById('layout'));
   if(hash==='speakers' && typeof renderSpeakers==='function') renderSpeakers();
+  if(hash==='admin' && typeof renderAdmin==='function') renderAdmin();
   window.scrollTo({top:0});
 }
 window.addEventListener('hashchange', routeView);
@@ -1944,7 +1996,9 @@ const LOADERS = {
       try{ const old=JSON.parse(localStorage.getItem('ac_rfp_seen_'+((USER&&USER.email)||'anon'))||'{}'); if(old && Object.keys(old).length){ seen=old; if(sb&&em) sb.from('rfp_seen').upsert({email:em,seen:seen,updated_at:new Date().toISOString()},{onConflict:'email'}).then(()=>{},()=>{}); } }catch(e){}
     }
     state.rfpSeen=seen; _rfpSeenSig=JSON.stringify(seen);
-  }
+  },
+  app_users: async()=>{ const r=await sb.from('app_users').select('user_id,email,name,role,active,created_at').order('created_at',{ascending:true}); state.users=r.data||[]; },
+  change_requests: async()=>{ const r=await sb.from('change_requests').select('id,title,detail,area,priority,status,created_by,created_by_uid,created_at,updated_at,resolved_at').order('created_at',{ascending:false}); state.requests=r.data||[]; }
 };
 function applyRenderIfChanged(){
   var sig; try{ sig = JSON.stringify(state)+'|'+JSON.stringify(CITIES_EXTRA); }catch(e){ sig=null; }
@@ -2007,7 +2061,123 @@ window.addEventListener('online', ()=>{ setLive(false); ensureRealtime(); if(sb 
 function refreshNow(){ if(sb && USER && !isEditing()) return loadAll(); }
 
 // ---------- Render ----------
-function renderAll(){ renderCompany(); renderCities(); renderTimeline(); renderGlobalTasks(); renderMatrix(); renderContacts(); if(typeof renderSpeakers==='function') renderSpeakers(); renderStatus(); renderKPIs(); renderAudit(); renderHome(); renderOffers(); if(typeof renderAgenda==='function') renderAgenda(); if(typeof renderRfp==='function') renderRfp(); if(typeof renderRfpCompare==='function') renderRfpCompare(); }
+function renderAll(){ renderCompany(); renderCities(); renderTimeline(); renderGlobalTasks(); renderMatrix(); renderContacts(); if(typeof renderSpeakers==='function') renderSpeakers(); renderStatus(); renderKPIs(); renderAudit(); renderHome(); renderOffers(); if(typeof renderAgenda==='function') renderAgenda(); if(typeof renderRfp==='function') renderRfp(); if(typeof renderRfpCompare==='function') renderRfpCompare(); if(typeof renderAdmin==='function') renderAdmin(); }
+
+// ---------- Administración: usuarios + solicitudes de ajustes ----------
+const CR_LABELS={nuevo:'Nuevo',en_progreso:'En progreso',hecho:'Hecho',descartado:'Descartado'};
+function amIAdmin(){
+  const me=((USER&&USER.email)||'').toLowerCase();
+  return (state.users||[]).some(u=>u.active && u.role==='admin' && (u.email||'').toLowerCase()===me);
+}
+function renderAdmin(){
+  const sec=$('admin'); if(!sec) return;
+  const nav=$('navAdmin'); if(nav) nav.style.display = USER ? '' : 'none';
+  const admin=amIAdmin();
+  const uc=$('admUsersCard'); if(uc) uc.style.display = admin ? '' : 'none';
+  if(admin){
+    const list=$('admUsersList'); const meEmail=((USER&&USER.email)||'').toLowerCase();
+    const rows=(state.users||[]).slice().sort((a,b)=>((a.name||a.email||'')+'').localeCompare((b.name||b.email||'')+''));
+    if(list) list.innerHTML = rows.length ? rows.map(u=>{
+      const em=esc(u.email||''); const isMe=(u.email||'').toLowerCase()===meEmail;
+      return `<div class="admrow">
+        <span>${esc(u.name||'—')}</span>
+        <span style="word-break:break-all">${em}</span>
+        <span><select data-urole="${em}"${isMe?' disabled title="No puedes cambiar tu propio rol"':''}>
+          <option value="collab"${u.role!=='admin'?' selected':''}>Colaborador</option>
+          <option value="admin"${u.role==='admin'?' selected':''}>Administrador</option>
+        </select></span>
+        <span>${u.active?'<b style="color:#1f7a32">Activo</b>':'<span style="color:#b23b3b">Inactivo</span>'}</span>
+        <span style="display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">
+          <button class="btn sm ghost" data-ureset="${em}">Reenviar clave</button>
+          ${isMe?'':`<button class="btn sm ghost" data-utoggle="${em}" data-uactive="${u.active?1:0}">${u.active?'Desactivar':'Activar'}</button>`}
+        </span>
+      </div>`;
+    }).join('') : '<div class="lay-note" style="padding:8px 4px">Aún no hay usuarios.</div>';
+  }
+  const cl=$('crList');
+  if(cl){
+    const myUid=(USER&&USER.id)||'';
+    const reqs=(state.requests||[]);
+    cl.innerHTML = reqs.length ? reqs.map(r=>{
+      const st=(r.status||'nuevo'); const who=((r.created_by||'—')+'').split('@')[0]; const when=fmtDateTime(r.created_at);
+      const canEdit = admin || ((r.created_by_uid||'')===myUid);
+      const statusCtl = admin
+        ? `<select data-crstatus="${r.id}">${['nuevo','en_progreso','hecho','descartado'].map(s=>`<option value="${s}"${s===st?' selected':''}>${CR_LABELS[s]}</option>`).join('')}</select>`
+        : `<span class="pill-s ${st}">${CR_LABELS[st]||st}</span>`;
+      return `<div class="crcard">
+        <div class="crtop">
+          <b>${esc(r.title||'(sin título)')}</b>
+          <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            ${r.priority==='alta'?'<span class="pill-s" style="background:#fbd5d5;color:#8a1f1f">Alta</span>':''}
+            ${statusCtl}
+            ${canEdit?`<button class="btn sm ghost" data-crdel="${r.id}" title="Eliminar">✕</button>`:''}
+          </span>
+        </div>
+        ${r.detail?`<div style="margin-top:6px;white-space:pre-wrap;color:var(--ink);font-size:13.5px">${esc(r.detail)}</div>`:''}
+        <div class="lay-note" style="margin-top:6px">${esc(who)} · ${when}</div>
+      </div>`;
+    }).join('') : '<div class="lay-note" style="padding:8px 4px">No hay solicitudes todavía.</div>';
+  }
+}
+document.addEventListener('click', async (e)=>{
+  if(!$('admin')) return;
+  const t=e.target;
+  if(t && t.id==='admAddBtn'){
+    const name=($('admNewName').value||'').trim();
+    const email=($('admNewEmail').value||'').trim().toLowerCase();
+    const role=$('admNewRole').value||'collab';
+    const msg=$('admAddMsg');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ msg.style.color='#b23b3b'; msg.textContent='Correo inválido.'; return; }
+    const btn=t, old=btn.textContent; btn.disabled=true; btn.textContent='Creando…'; msg.style.color='#5b6472'; msg.textContent='Creando la cuenta…';
+    try{
+      const tok=await lpToken();
+      const r=await fetch('/api/admin-users',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({action:'create',name,email,role})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.error||('Error '+r.status));
+      try{ await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname}); }catch(_){}
+      msg.style.color='#2e7d5b'; msg.textContent='✓ Acceso creado. Se envió un correo a '+email+' para crear su contraseña.';
+      $('admNewName').value=''; $('admNewEmail').value='';
+      try{ logChange('seguridad', email, 'creó acceso de usuario ('+role+')'); }catch(_){}
+      setTimeout(loadAll,600);
+    }catch(err){ msg.style.color='#b23b3b'; msg.textContent='No se pudo crear: '+(err.message||err); }
+    finally{ btn.disabled=false; btn.textContent=old; }
+    return;
+  }
+  const reset=t.closest&&t.closest('[data-ureset]');
+  if(reset){ const em=reset.getAttribute('data-ureset'); const o=reset.textContent; reset.disabled=true; reset.textContent='Enviando…';
+    try{ await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname}); reset.textContent='✓ Enviado'; }catch(err){ reset.textContent='Error'; }
+    setTimeout(()=>{ reset.disabled=false; reset.textContent=o; },2500); return; }
+  const tog=t.closest&&t.closest('[data-utoggle]');
+  if(tog){ const em=tog.getAttribute('data-utoggle'); const toActive=tog.getAttribute('data-uactive')==='0';
+    try{ await sb.from('app_users').update({active:toActive}).eq('email',em); try{ logChange('seguridad', em, toActive?'activó un usuario':'desactivó un usuario'); }catch(_){}; loadAll(); }catch(err){ alert('No se pudo: '+(err.message||err)); } return; }
+  const del=t.closest&&t.closest('[data-crdel]');
+  if(del){ const id=del.getAttribute('data-crdel'); if(!confirm('¿Eliminar esta solicitud?')) return;
+    try{ await sb.from('change_requests').delete().eq('id',id); loadAll(); }catch(err){ alert('No se pudo eliminar: '+(err.message||err)); } return; }
+  if(t && t.id==='crAddBtn'){
+    const title=($('crTitle').value||'').trim(), detail=($('crDetail').value||'').trim(), priority=$('crPriority').value||'normal';
+    const msg=$('crAddMsg');
+    if(!title){ msg.style.color='#b23b3b'; msg.textContent='Escribe un título.'; return; }
+    const btn=t, o=btn.textContent; btn.disabled=true; btn.textContent='Enviando…';
+    try{
+      await sb.from('change_requests').insert({title,detail,priority,status:'nuevo',created_by:((USER&&USER.email)||'')});
+      $('crTitle').value=''; $('crDetail').value=''; msg.style.color='#2e7d5b'; msg.textContent='✓ Solicitud enviada.';
+      try{ logChange('solicitud', title, 'envió una solicitud de ajuste'); }catch(_){}
+      loadAll();
+    }catch(err){ msg.style.color='#b23b3b'; msg.textContent='No se pudo enviar: '+(err.message||err); }
+    finally{ btn.disabled=false; btn.textContent=o; }
+    return;
+  }
+});
+document.addEventListener('change', async (e)=>{
+  if(!$('admin')) return;
+  const t=e.target;
+  const ur=t.closest&&t.closest('[data-urole]');
+  if(ur){ const em=ur.getAttribute('data-urole'), role=ur.value;
+    try{ await sb.from('app_users').update({role}).eq('email',em); try{ logChange('seguridad', em, 'cambió el rol a '+role); }catch(_){}; loadAll(); }catch(err){ alert('No se pudo cambiar el rol: '+(err.message||err)); } return; }
+  const cs=t.closest&&t.closest('[data-crstatus]');
+  if(cs){ const id=cs.getAttribute('data-crstatus'), status=cs.value;
+    try{ await sb.from('change_requests').update({status,updated_at:new Date().toISOString(),resolved_at:(status==='hecho'||status==='descartado')?new Date().toISOString():null}).eq('id',id); loadAll(); }catch(err){ alert('No se pudo actualizar: '+(err.message||err)); } return; }
+});
 
 const AUDIT_ICONS={fase:'📌',pendiente:'☑️',evaluación:'⭐',evento:'📅',fecha:'📅',hotel:'🏨',empresa:'🏢',contacto:'👤',nota:'📝',seguridad:'🔒'};
 function renderAudit(){
